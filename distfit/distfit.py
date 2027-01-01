@@ -900,31 +900,19 @@ class distfit:
         figsize = kwargs.get('figsize', None)
         dpi = kwargs.get('dpi', 100)
         n_models = len(self.model.marginals)
-        n_cols = kwargs.get('n_cols')
-        n_rows = kwargs.get('n_rows')
-        figsize = kwargs.get('figsize')
         properties = kwargs.get('properties')
         legend = kwargs.get('legend')
 
         if properties is not None and properties.get('legend'):
             properties.pop('legend')
 
+        # One subplot per feature
+        n_cols = min(2, n_models)
+        n_rows = (n_models + n_cols - 1) // n_cols
+        if figsize is None: figsize = (13 * n_cols, 10 * n_rows)
 
-        # Calculate grid dimensions
-        if figsize is None:
-            d = len(self.model.marginals)
-            figsize, n_rows, n_cols = calc_figsize(d)
-
-        fig, axes = plt.subplots(n_rows, n_cols, figsize=figsize, dpi=dpi)
-        if n_models == 1:
-            # Make it a list for consistent handling
-            axes = [axes]
-        elif n_rows == 1:
-            # Convert array to list for single row
-            axes = axes.tolist()
-        else:
-            # Flatten for multiple rows
-            axes = axes.flatten()
+        fig, axes = plt.subplots(n_rows, n_cols, figsize=figsize, dpi=dpi, squeeze=False)
+        axes = axes.flatten()
 
         # Plot each marginal model
         for i, (key, model) in enumerate(self.model.marginals.items()):
@@ -1642,8 +1630,8 @@ class distfit:
 
         # Set properties
         properties = {'color': color, 'linewidth': linewidth, 'edgecolor': edgecolor, 'align': align, 'alpha': alpha, 'legend': legend}
-        if not figsize: figsize, n_rows, n_cols = calc_figsize(self.model.U.shape[1])
-        kwargs = {'n_cols': n_cols, 'n_rows': n_rows, 'figsize': figsize, 'dpi': dpi, 'properties': properties, 'legend': legend}
+        if not figsize: figsize, _, _ = calc_figsize(self.model.U.shape[1])
+        kwargs = {'figsize': figsize, 'dpi': dpi, 'properties': properties, 'legend': legend}
 
         # Make plot
         if pairplot and plot_type=='uniform':

@@ -137,6 +137,27 @@ def test_outliers_have_lower_density():
     assert np.mean(pdf[outliers]) < np.mean(pdf[~outliers])
 
 
+@pytest.mark.parametrize('n_features', [2, 3, 5])
+@pytest.mark.parametrize('figsize', [None, (6, 4)])
+def test_plot_multivariate_shows_each_feature(n_features, figsize):
+    X = np.random.default_rng(0).normal(size=(200, n_features))
+    dfit = distfit(multivariate=True, distr='norm', verbose=False)
+    dfit.fit_transform(X)
+
+    for fig, _ in [dfit.plot(figsize=figsize, dpi=20),
+                   dfit.qqplot(X, figsize=figsize, dpi=20)]:
+        visible = [ax for ax in fig.axes if ax.get_visible()]
+        assert len(visible) == n_features
+        assert all(ax.lines for ax in visible)
+        if figsize is not None: assert tuple(fig.get_size_inches()) == figsize
+        plt.close(fig)
+
+    (fig, fig_pairs), _ = dfit.plot_copulaDensity(pairplot=False, figsize=figsize, dpi=20)
+    assert len([ax for ax in fig.axes if ax.get_visible()]) == n_features
+    plt.close(fig)
+    plt.close(fig_pairs)
+
+
 def test_high_dimensional_fit():
     dfit = distfit(multivariate=True, verbose=False)    
     rng = np.random.default_rng(0)

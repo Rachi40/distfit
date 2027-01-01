@@ -205,7 +205,7 @@ class Multidistfit:
             log_pdf += np.log(dist.pdf(X[:, i]))
 
         # Convert to Gaussian space
-        Z = norm.ppf(U)
+        Z = uniform_to_gaussian(U)
 
         # Copula density
         mvn = multivariate_normal(mean=np.zeros(d), cov=self.corr)
@@ -231,6 +231,13 @@ def transform_to_uniform(X, marginals):
 
     return U
 
+def uniform_to_gaussian(U):
+    # Values of exactly 0 or 1, at the boundary of a marginal, would become infinite in Gaussian space.
+    eps = 1e-6
+    U = np.where(U <= 0, eps, U)
+    U = np.where(U >= 1, 1 - eps, U)
+    return norm.ppf(U)
+
 def fit_dependence(U):
     logger.info('Dependence Modeling: storing empirical correlations')
     return np.corrcoef(U.T)
@@ -245,9 +252,10 @@ def compute_joint_pdf(X, marginals, U, corr):
     # p(x)=c(u)i∏​fi​(xi​)
     logger.info('Computing the joint PDF vector.')
 
-    Z = np.quantile(np.random.normal(size=10_000), U)
+    Z = uniform_to_gaussian(U)
     copula = multivariate_normal(cov=corr)
-    copula_density = copula.pdf(Z)
+    # The copula density is the joint normal density divided by the densities of its marginals.
+    copula_density = np.exp(copula.logpdf(Z) - np.sum(norm.logpdf(Z), axis=1))
 
     marginal_density = np.ones(X.shape[0])
     for i, model in marginals.items():

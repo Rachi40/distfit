@@ -176,3 +176,28 @@ def test_evaluate_pdf_preserves_fractional_cdf_values(input_type):
     np.testing.assert_array_equal(dfit.predict_outliers(values), [False, False, False, True])
     np.testing.assert_array_equal(np.asarray(values), original)
 
+
+def test_joint_pdf_matches_known_density():
+    true = multivariate_normal(mean=[1, 2], cov=[[1, 1.2], [1.2, 4]])
+    X = true.rvs(size=3000, random_state=0)
+    dfit = distfit(multivariate=True, distr='norm', verbose=False)
+    dfit.fit_transform(X)
+
+    assert np.allclose(dfit.model.joint_pdf, true.pdf(X), atol=0.01)
+    assert np.allclose(dfit.model.joint_pdf, dfit.evaluate_pdf(X)['copula_density'], atol=1e-4)
+
+
+def test_evaluate_pdf_at_boundary_of_marginal():
+    # The fitted exponential distribution starts at the smallest value, where the cdf is exactly 0.
+    rng = np.random.default_rng(0)
+    X = np.column_stack([rng.exponential(size=500), rng.exponential(size=500)])
+    dfit = distfit(multivariate=True, distr='expon', verbose=False)
+    dfit.fit_transform(X)
+    start = [marginal.model['loc'] for marginal in dfit.model.marginals.values()]
+    Xfit = np.vstack([np.maximum(X, start), start])
+
+    out = dfit.evaluate_pdf(Xfit)
+    assert np.all(np.isfinite(out['copula_density']))
+    assert np.isfinite(out['score'])
+    assert np.all(np.isfinite(dfit.model.joint_pdf))
+    assert dfit.predict_outliers(Xfit).sum() > 0

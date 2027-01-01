@@ -1,0 +1,31 @@
+Title: Support alpha in predict and loading for quantile and percentile models
+Repository: erdogant/distfit, into master
+Branch: fix/quantile-alpha-and-loading
+
+---
+`predict(y, alpha=...)` crashes for the methods `quantile` and `percentile`:
+
+```python
+dfit = distfit(method='quantile')
+dfit.fit_transform(X)
+dfit.predict(y, alpha=0.1)
+# TypeError: unsupported operand type(s) for -: 'dict' and 'dict'
+```
+
+These methods get their boundaries from the input data, but `predict` passed the model instead. The data is now kept, and `predict` gives the same boundaries as a fit with that `alpha`.
+
+**Loading a saved model**
+
+Some models could be saved but not used after `load`:
+
+- `percentile`: `predict` failed with `'distfit' object has no attribute 'percentile'`.
+- `discrete`: `plot` failed with `'distfit' object has no attribute 'figdata'`.
+- All methods: `stats` was not restored, so plots named the default `RSS` even if another statistic was used.
+
+These values are now saved and loaded too. Files that were saved earlier can still be loaded. Since a new `alpha` needs the data, files of `quantile` and `percentile` models now contain the input data and become larger.
+
+**Tests**
+
+Two new tests go over all four methods: one compares `predict(alpha=...)` with a fit using that `alpha`, the other compares predictions and plots after `save` and `load`. Both fail on master, and the full test suite passes.
+
+Assisted by Claude Code

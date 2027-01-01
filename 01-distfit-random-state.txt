@@ -1,0 +1,30 @@
+Title: Use a different seed for each bootstrap when random_state is set
+Repository: erdogant/distfit, into master
+Branch: fix/random-state
+
+---
+With `random_state` set, the bootstrap rejects distributions that fit well. All resamples are drawn with the same seed, so they are identical, and `n_boots=100` repeats one and the same bootstrap 100 times. The score can then only be 0 or 1, decided by a single resample.
+
+I fitted a normal distribution to normal data, 20 times with other data:
+
+```python
+X = np.random.default_rng(seed).normal(5, 2, 200)
+dfit = distfit(distr='norm', n_boots=100, random_state=1)
+dfit.fit_transform(X)
+dfit.model['bootstrap_pass']
+# before: True for 8 of the 20 data sets
+# after:  True for 19 of the 20 data sets
+```
+
+Since the summary is sorted on the bootstrap score first, this can also change which distribution comes out as the best.
+
+**What changes**
+
+- Every bootstrap gets a seed of its own, derived from `random_state`. The same `random_state` still gives the same result, also with `n_jobs`. Without a `random_state` nothing changes.
+- For multivariate models, `generate` ignored the `random_state` given to `distfit(...)` and returned other samples on each call. It is now used, as is already done for univariate models.
+
+**Tests**
+
+Two new tests, one for each point. Both fail on master, and the full test suite passes.
+
+Assisted by Claude Code

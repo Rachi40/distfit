@@ -1,0 +1,31 @@
+Title: Draw every feature in multivariate plots and accept figsize
+Repository: erdogant/distfit, into master
+Branch: fix/multivariate-plots
+
+---
+Two problems with the plots of a multivariate model:
+
+```python
+dfit = distfit(multivariate=True)
+dfit.fit_transform(X)
+dfit.plot(figsize=(10, 6))
+# ValueError: Number of rows must be a positive integer, not None
+
+# X with two columns:
+dfit.plot()
+# AttributeError: 'Axes' object has no attribute 'tolist'
+```
+
+`qqplot` and `plot_copulaDensity(pairplot=False)` have the same problems.
+
+`plot_multivariate` only worked out the grid when no `figsize` was given. And it used the number of feature pairs for that, while it draws one subplot per feature. Two features are one pair, so there was only room for one of them.
+
+**What changes**
+
+The grid now follows the number of features, and is also used when `figsize` is given. For three features the figure is the same as before. For four or more features the empty rows at the bottom are gone.
+
+**Tests**
+
+One new test for 2, 3 and 5 features, with and without `figsize`, for the three functions. It fails on master for two features and for a given `figsize`. The full test suite passes.
+
+Assisted by Claude Code

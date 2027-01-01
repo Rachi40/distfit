@@ -1,0 +1,31 @@
+Title: Correct the joint density of multivariate fits
+Repository: erdogant/distfit, into master
+Branch: fix/joint-density
+
+---
+The joint density stored by a multivariate fit, which `plot_jointDensity` draws, is not the density of the fitted model. For a bivariate normal with correlation 0.6:
+
+```python
+true = scipy.stats.multivariate_normal([0, 0], [[1, .6], [.6, 1]])
+dfit = distfit(multivariate=True, distr='norm')
+dfit.fit_transform(X)
+
+true.pdf(X)[0]                               # about 0.126
+dfit.evaluate_pdf(X)['copula_density'][0]    # 0.126
+dfit.model.joint_pdf[0]                      # before: 0.010, after: 0.126
+```
+
+There are two causes in `compute_joint_pdf`:
+
+- The joint normal density wasn't divided by the normal densities of the marginals, as `evaluate_pdf` does. Without that it isn't the copula density.
+- The values in Gaussian space came from the quantiles of a random sample, so the result was different on every run. It now uses `norm.ppf`.
+
+**Values at the edge of a distribution**
+
+`evaluate_pdf` returns `nan` when a value lies exactly at the boundary of a marginal, where the cdf is 0 or 1. That is common, because a fitted `expon`, `uniform` or `pareto` starts at the smallest value of the data. One `nan` is enough for `predict_outliers` to return no outliers at all. Values of exactly 0 or 1 are now moved 1e-6 inwards. All other values are unchanged.
+
+**Tests**
+
+Two new tests: one compares the joint density with the known density, the other evaluates data at the boundary. Both fail on master, and the full test suite passes.
+
+Assisted by Claude Code

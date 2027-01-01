@@ -1,3 +1,5 @@
+import os
+import tempfile
 import numpy as np
 from distfit import distfit
 import unittest
@@ -407,3 +409,37 @@ class Test_DISTFIT(unittest.TestCase):
             dfit.fit_transform(X)
             dfit.plot()
             dfit.plot_summary(title=stat)
+
+    def test_predict_alpha(self):
+        X = np.random.RandomState(0).normal(0, 2, 1000)
+        y = np.linspace(-8, 8, 50)
+        for method in ['parametric', 'quantile', 'percentile', 'discrete']:
+            data = np.round(X + 10) if method=='discrete' else X
+            dfit = distfit(method=method, distr='norm', alpha=0.05, verbose=0)
+            dfit.fit_transform(data)
+            results = dfit.predict(y, alpha=0.2)
+            # Same outcome as a model that is fitted with this alpha.
+            dfit2 = distfit(method=method, distr='norm', alpha=0.2, verbose=0)
+            dfit2.fit_transform(data)
+            assert dfit.model['CII_min_alpha']==dfit2.model['CII_min_alpha']
+            assert dfit.model['CII_max_alpha']==dfit2.model['CII_max_alpha']
+            assert np.array_equal(results['y_pred'], dfit2.predict(y)['y_pred'])
+
+    def test_save_load(self):
+        X = np.random.RandomState(0).normal(10, 2, 1000)
+        y = np.linspace(0, 20, 50)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for method in ['parametric', 'quantile', 'percentile', 'discrete']:
+                filepath = os.path.join(tmpdir, method + '.pkl')
+                dfit = distfit(method=method, distr='norm', stats='energy', verbose=0)
+                dfit.fit_transform(np.round(X) if method=='discrete' else X)
+                dfit.save(filepath)
+                dfit2 = distfit(verbose=0)
+                dfit2.load(filepath)
+                assert dfit2.stats=='energy'
+                for alpha in [None, 0.2]:
+                    expected = dfit.predict(y, alpha=alpha)['df']
+                    assert dfit2.predict(y, alpha=alpha)['df'].equals(expected)
+                fig, _ = dfit2.plot(figsize=(4, 3), dpi=20)
+                assert fig is not None
+                plt.close(fig)

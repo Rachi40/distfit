@@ -371,10 +371,12 @@ class distfit:
             self.summary = out_summary
             self.figdata = figdata
         elif self.method=='quantile':
+            self.X = X
             # Determine confidence intervals on the best fitting distribution
             self.model = compute_cii(self, X, logger=logger)
             self.summary = None
         elif self.method=='percentile':
+            self.X = X
             # Determine confidence intervals on the best fitting distribution
             self.model = compute_cii(self, X, logger=logger)
             self.percentile = np.percentile(X, 7)
@@ -592,7 +594,11 @@ class distfit:
             self.alpha = alpha
             logger.info('Alpha is set to [%g]' %(self.alpha))
             # Determine confidence intervals on the best fitting distribution
-            self.model = compute_cii(self, self.model)
+            if (self.method=='quantile') or (self.method=='percentile'):
+                # These methods derive the confidence intervals from the input data.
+                self.model = compute_cii(self, self.X)
+            else:
+                self.model = compute_cii(self, self.model)
 
         logger.info('Compute significance for %d samples.' %(len(y)))
 
@@ -1729,7 +1735,7 @@ class distfit:
         object
 
         """
-        args = ['alpha', 'bins', 'bound', 'df', 'name', 'distributions', 'histdata', 'method', 'model', 'multtest', 'n_perm', 'size', 'smooth', 'summary', 'y_pred', 'results']
+        args = ['alpha', 'bins', 'bound', 'df', 'name', 'distributions', 'histdata', 'method', 'model', 'multtest', 'n_perm', 'size', 'smooth', 'summary', 'y_pred', 'results', 'X', 'percentile', 'figdata', 'stats']
         out = {}
         for arg in args:
             if hasattr(self, arg):
@@ -1749,6 +1755,10 @@ class distfit:
                 if arg=='summary': out.update({arg: self.summary})
                 if arg=='y_pred': out.update({arg: self.y_pred})
                 if arg=='results': out.update({arg: self.results})
+                if arg=='X': out.update({arg: self.X})
+                if arg=='percentile': out.update({arg: self.percentile})
+                if arg=='figdata': out.update({arg: self.figdata})
+                if arg=='stats': out.update({arg: self.stats})
 
         status = pypickle.save(filepath, out, overwrite=overwrite, allow_external=allow_external)
         logger.info('Saving %s' %(status))
@@ -1775,6 +1785,9 @@ class distfit:
         if out.get('summary', None) is not None: self.summary = out['summary']
         if out.get('histdata', None) is not None: self.histdata = out['histdata']
         if out.get('size', None) is not None: self.size = out['size']
+        if out.get('X', None) is not None: self.X = out['X']
+        if out.get('percentile', None) is not None: self.percentile = out['percentile']
+        if out.get('figdata', None) is not None: self.figdata = out['figdata']
         # Parameters
         if out.get('smooth', None) is not None: self.smooth = out['smooth']
         if out.get('n_perm', None) is not None: self.n_perm = out['n_perm']
@@ -1785,6 +1798,7 @@ class distfit:
         if out.get('bound', None) is not None: self.bound = out['bound']
         if out.get('bins', None) is not None: self.bins = out['bins']
         if out.get('alpha', None) is not None: self.alpha = out['alpha']
+        if out.get('stats', None) is not None: self.stats = out['stats']
         # Predict
         if out.get('y_pred', None) is not None: self.y_pred = out['y_pred']
         if out.get('df', None) is not None: self.df = out['df']
